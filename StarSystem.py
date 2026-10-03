@@ -74,7 +74,7 @@ class StarSystem:
             vel_i = [Y_velocities[i], Y_velocities[i + 1]]
             mass_i = masses[i//2]
 
-            for j in range(i+1,L,2):
+            for j in range(i+2,L,2):
                 pos_j = [Y_pos[j], Y_pos[j + 1]]
                 vel_j = [Y_velocities[j], Y_velocities[j + 1]]
                 mass_j = masses[j // 2]
@@ -163,7 +163,7 @@ class StarSystem:
 
 
     def updateTrajectories(self,step_size, end_time, method = "RKScipy"):
-        self.system_trajectories = self.calculateTrajectories(step_size, end_time, method = "RKScipy")
+        self.system_trajectories = self.calculateTrajectories(step_size, end_time, method = method)
 
     def getCurrentTrajectories(self):
         return self.system_trajectories
