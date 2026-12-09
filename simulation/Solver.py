@@ -1,5 +1,5 @@
 import numpy as np
-import scipy
+from scipy.integrate import solve_ivp
 
 
 
@@ -47,12 +47,13 @@ class SystemSolver:
 
         trajectory.append(Y_0)
 
-        times = np.arange(0, end_time + step_size, step_size)
+        times = SystemSolver.getTimeGrid(step_size, end_time)
 
 
-        for time in times[:-1]:
+        for time, next_time in zip(times[:-1], times[1:]):
+            h = next_time - time
             Y = trajectory[-1]
-            Y_new = Y + step_size*starSystem.getSystemDerivative(time, Y, masses)
+            Y_new = Y + h*starSystem.getSystemDerivative(time, Y, masses)
             trajectory.append(Y_new)
 
         return times , trajectory
@@ -67,15 +68,16 @@ class SystemSolver:
 
         trajectory.append(Y_0)
 
-        times = np.arange(0, end_time + step_size, step_size)
+        times = SystemSolver.getTimeGrid(step_size, end_time)
 
-        for time in times[:-1]:
+        for time, next_time in zip(times[:-1], times[1:]):
+            h = next_time - time
             Y = trajectory[-1]
             slope_start = starSystem.getSystemDerivative(time,Y, masses)
-            time_midpoint = time + step_size//2
-            Y_midpoint = Y + (step_size *slope_start)//2
+            time_midpoint = time + h/2
+            Y_midpoint = Y + h*slope_start/2
             slope_midpoint = starSystem.getSystemDerivative(time_midpoint, Y_midpoint, masses)
-            Y_new = Y + step_size *slope_midpoint
+            Y_new = Y + h*slope_midpoint
             trajectory.append(Y_new)
 
 
@@ -86,8 +88,9 @@ class SystemSolver:
     def solveRungeKuttaScipy(starSystem, step_size, end_time,absolute_tolerance, relative_tolerance):
 
         Y_0 , masses = SystemSolver.getInitialState(starSystem)
+        SystemSolver.getTimeGrid(step_size, end_time)
 
-        return scipy.integrate.solve_ivp(fun=lambda t, y: starSystem.getSystemDerivative(t, y, masses),t_span = [0,end_time],y0 = Y_0, atol = absolute_tolerance, rtol = relative_tolerance)
+        return solve_ivp(fun=lambda t, y: starSystem.getSystemDerivative(t, y, masses),t_span = [0,end_time],y0 = Y_0, atol = absolute_tolerance, rtol = relative_tolerance, max_step=step_size)
 
 
 

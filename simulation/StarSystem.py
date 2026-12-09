@@ -1,7 +1,7 @@
 import numpy as np
 
-from Solver import SystemSolver
-from Star import Star
+from .Solver import SystemSolver
+from .Star import Star
 
 
 class StarSystem:
@@ -98,9 +98,6 @@ class StarSystem:
                     pos_i = [Y_pos[i], Y_pos[i + 1]]
                     vel_i = [Y_velocities[i], Y_velocities[i + 1]]
                     mass_i = masses[i // 2]
-
-
-
 
         return mergedStars
 
