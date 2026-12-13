@@ -1,7 +1,4 @@
-
-from app import startApp
-from StarSystem import StarSystem
-from Star import Star
+from graphics.app import startApp
 
 def main():
     print("Application is opening...")
