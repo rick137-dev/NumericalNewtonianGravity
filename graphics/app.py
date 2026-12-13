@@ -12,7 +12,8 @@ from simulation.StarSystem import StarSystem
 
 WINDOW_SIZE = (960, 600)
 STEP_SIZE = 0.02
-END_TIME = 200
+MIN_DURATION = 1
+MAX_DURATION = 200
 PLAYBACK_SPEED = 5
 MAX_RADIUS = 24
 FIELDS = ("Mass", "X", "Y", "VX", "VY")
@@ -39,6 +40,7 @@ METHOD_OPTIONS = (
 
 ADD_BUTTON = pygame.Rect(38, 542, 46, 36)
 GENERATE_BUTTON = pygame.Rect(710, 542, 212, 36)
+DURATION_SLIDER = pygame.Rect(622, 78, 290, 28)
 PAUSE_BUTTON = pygame.Rect(38, 542, 98, 36)
 REPLAY_BUTTON = pygame.Rect(146, 542, 98, 36)
 VIEW = pygame.Rect(0, 0, 960, 520)
@@ -77,10 +79,10 @@ def makeSystem(rows):
     return system
 
 
-def calculatePlayback(system, method, results):
+def calculatePlayback(system, method, duration, results):
     try:
         with np.errstate(over="raise", divide="raise", invalid="raise"):
-            result = system.calculateTrajectories(STEP_SIZE, END_TIME, method)
+            result = system.calculateTrajectories(STEP_SIZE, duration, method)
             if method == "RKScipy":
                 if not result.success:
                     results.put((None, "SciPy RK45 could not complete the simulation."))
@@ -171,12 +173,25 @@ class Playback:
         return grid_step
 
 
-def drawEditor(surface, font, title_font, rows, scroll, selected, status, busy, method):
+def durationAt(x):
+    fraction = (x - DURATION_SLIDER.left) / DURATION_SLIDER.width
+    fraction = min(1, max(0, fraction))
+    return MIN_DURATION + round(fraction*(MAX_DURATION - MIN_DURATION))
+
+
+def drawEditor(surface, font, title_font, rows, scroll, selected, status, busy, method, duration):
     surface.fill(BACKGROUND)
     drawText(surface, title_font, "Newtonian Gravity", (38, 28))
     for option, label, rect in METHOD_OPTIONS:
         drawButton(surface, font, rect, label, option == method)
     drawText(surface, font, "Set each star's mass, position, and velocity.", (40, 82), MUTED)
+    drawText(surface, font, f"Duration: {duration} units", (430, 82), MUTED)
+    left, right, y = DURATION_SLIDER.left, DURATION_SLIDER.right, DURATION_SLIDER.centery
+    fraction = (duration - MIN_DURATION) / (MAX_DURATION - MIN_DURATION)
+    thumb_x = left + round(fraction*DURATION_SLIDER.width)
+    pygame.draw.line(surface, GRID_AXIS, (left, y), (right, y), width=4)
+    pygame.draw.line(surface, MUTED if busy else ACCENT, (left, y), (thumb_x, y), width=4)
+    pygame.draw.circle(surface, MUTED if busy else ACCENT, (thumb_x, y), 8)
     for index, label in enumerate(FIELDS):
         drawText(surface, font, label, (FIELD_X[index] + 10, 118), MUTED)
 
@@ -217,6 +232,8 @@ def startApp():
     scroll = 0
     status = ""
     method = "VelocityVerlet"
+    duration = MAX_DURATION
+    dragging_duration = False
     busy = False
     results = Queue()
     playback = None
@@ -268,7 +285,13 @@ def startApp():
 
                 if busy:
                     continue
-                if event.type == pygame.MOUSEWHEEL:
+                if event.type == pygame.WINDOWFOCUSLOST:
+                    dragging_duration = False
+                elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                    dragging_duration = False
+                elif event.type == pygame.MOUSEMOTION and dragging_duration:
+                    duration = durationAt(event.pos[0])
+                elif event.type == pygame.MOUSEWHEEL:
                     scroll = max(0, min(len(rows) - VISIBLE_ROWS, scroll - event.y))
                     selected = None
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -278,7 +301,10 @@ def startApp():
                         if rect.collidepoint(event.pos):
                             method = option
                             break
-                    if ADD_BUTTON.collidepoint(event.pos):
+                    if DURATION_SLIDER.inflate(16, 0).collidepoint(event.pos):
+                        dragging_duration = True
+                        duration = durationAt(event.pos[0])
+                    elif ADD_BUTTON.collidepoint(event.pos):
                         rows.append(["1", "0", "0", "0", "0"])
                         scroll = max(0, len(rows) - VISIBLE_ROWS)
                         selected = (len(rows) - 1, 0)
@@ -295,7 +321,7 @@ def startApp():
                                 playback = None
                             busy = True
                             status = "Calculating trajectories…"
-                            Thread(target=calculatePlayback, args=(system, method, results), daemon=True).start()
+                            Thread(target=calculatePlayback, args=(system, method, duration, results), daemon=True).start()
                     else:
                         for visible_row in range(min(VISIBLE_ROWS, len(rows) - scroll)):
                             for column in range(len(FIELDS)):
@@ -325,7 +351,7 @@ def startApp():
 
             if not running:
                 break
-            drawEditor(surface, font, title_font, rows, scroll, selected, status, busy, method)
+            drawEditor(surface, font, title_font, rows, scroll, selected, status, busy, method, duration)
             present(surface, renderer)
             if playback is not None:
                 playback.advance(elapsed)
