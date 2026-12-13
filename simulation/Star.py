@@ -9,8 +9,6 @@ class Star:
     def getMass(self):
         return self.mass
 
-    def changeMass(self, mass):
-        self.mass = float(mass)
 
     def getPosition(self):
         return self.initial_position
